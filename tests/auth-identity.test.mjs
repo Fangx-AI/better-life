@@ -30,7 +30,7 @@ function harness(t, options = {}) {
     assert.equal(response.status, 200);
     return { cookie: response.headers.get('set-cookie').split(';')[0], data: await response.json(), code };
   };
-  return { request, login, sent, store, tick: ms => { clock += ms; }, client: value => { client = value; } };
+  return { request, login, sent, store, now, tick: ms => { clock += ms; }, client: value => { client = value; } };
 }
 const body = response => response.json();
 function removeTestDatabase(directory, stores) {
@@ -218,13 +218,13 @@ test('auth identity: phone OTP attempts and logged-in account identity survive a
   h.store.close();
   restartedStore = createMembershipStore({ filename, now: () => Date.UTC(2026, 9, 3) });
   assert.equal(restartedStore.db.prepare("SELECT attempts FROM codes WHERE channel='phone'").get().attempts, 1);
-  const handler = createMembershipHandler({ store: restartedStore, env: { MEMBERSHIP_AUTH_SECRET: SECRET, MEMBERSHIP_APP_ORIGIN: BASE }, phoneSender: async () => assert.fail('no resend needed'), sender: null });
+  const handler = createMembershipHandler({ store: restartedStore, now: h.now, env: { MEMBERSHIP_AUTH_SECRET: SECRET, MEMBERSHIP_APP_ORIGIN: BASE }, phoneSender: async () => assert.fail('no resend needed'), sender: null });
   const request = (path, value, cookie) => handler(new Request(`${BASE}${path}`, { method: value ? 'POST' : 'GET', headers: { origin: BASE, ...(value ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}) }, ...(value ? { body: JSON.stringify(value) } : {}) }));
   const response = await request('/api/auth/verify', { ...identity, code }); assert.equal(response.status, 200);
   const user = (await body(response)).user, cookie = response.headers.get('set-cookie').split(';')[0];
   restartedStore.close();
   restartedStore = createMembershipStore({ filename, now: () => Date.UTC(2026, 9, 3) });
-  const reloaded = createMembershipHandler({ store: restartedStore, env: { MEMBERSHIP_AUTH_SECRET: SECRET, MEMBERSHIP_APP_ORIGIN: BASE }, sender: null, phoneSender: null });
+  const reloaded = createMembershipHandler({ store: restartedStore, now: h.now, env: { MEMBERSHIP_AUTH_SECRET: SECRET, MEMBERSHIP_APP_ORIGIN: BASE }, sender: null, phoneSender: null });
   const me = await body(await reloaded(new Request(`${BASE}/api/me`, { headers: { origin: BASE, cookie } })));
   assert.equal(me.user.id, user.id); assert.equal(me.user.phone, '+8613800138000'); assert.equal(me.user.email, null);
   assert.equal(me.quota.remaining, 10);

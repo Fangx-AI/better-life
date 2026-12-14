@@ -137,3 +137,23 @@ test('personal guide deletion: normal paid capacity and a null directory remain 
     if (initial === null) assert.equal(state, null); else { assert.equal(state.guides.length, 2); assert.equal(state.remaining, 98); }
   }
 });
+
+test('adopting a draft cannot replace pending manual edits or dismiss either version on failure', async () => {
+  const saveBody = editor.slice(editor.indexOf('const save = async'), editor.indexOf('const toggleTask ='));
+  const original = { id: 'sample', revision: 1 };
+  const draft = { baseRevision: 1, content: 'suggestion', factIds: [] };
+  const writes = [], errors = [];
+  const noop = () => {};
+  const save = new Function('guide', 'editDirty', 'setBusy', 'setError', 'setNotice', 'savePersonalGuide',
+    saveBody + '\nreturn save;');
+  const fail = async (_, data) => { writes.push(data); throw new Error('offline'); };
+  const attempt = dirty => save(original, dirty, noop, message => errors.push(message), noop, fail)(draft, true);
+  assert.equal(await attempt(true), false);
+  assert.match(errors.at(-1), /未保存/);
+  assert.equal(writes.length, 0);
+  assert.equal(await attempt(false), undefined);
+  assert.equal(writes.length, 1);
+  assert.equal(errors.at(-1), 'offline');
+  assert.equal(draft.content, 'suggestion');
+  assert.match(editor, /disabled=\{busy \|\| asking \|\| editDirty\} onClick=\{\(\) => save\(draft, true\)/);
+});

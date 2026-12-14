@@ -11,7 +11,7 @@ import { validateMember } from '../src/lib/membership-api.mjs';
 
 // Component non-JSX callbacks execute with synthetic state, signals and deferred
 // transport only. No real URL, env, private library, OTP, model or payment call.
-const read = filename => readFileSync(new URL(`../src/${filename}`, import.meta.url), 'utf8');
+const read = filename => readFileSync(new URL(`../src/${filename}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const questionSource = read('components/guide-question.jsx'), contextSource = read('components/membership/membership-context.jsx');
 const interactionsSource = read('components/analytics-interactions.jsx'), appSource = read('App.jsx');
 const deferred = () => { let resolve, reject; const promise = new Promise((done, fail) => { resolve = done; reject = fail; }); return { promise, resolve, reject }; };
